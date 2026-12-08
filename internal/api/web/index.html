@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell Health Monitor</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --ink: #14213d; --muted: #5b6478; --line: #e2e7f0;
+    --green: #16a34a; --amber: #d97706; --red: #dc2626; --blue: #2563eb; --gray: #94a3b8;
+    --accent: #0b5cff; --navy: #0b1b3f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 32px; background: var(--navy); color: #fff; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .2px; }
+  header p { margin: 3px 0 0; color: #b8c3dc; font-size: 13px; }
+  .live { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cfe0ff; white-space: nowrap; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px rgba(34, 197, 94, .2); }
+  main { max-width: 1320px; margin: 0 auto; padding: 22px 32px 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; border-left: 4px solid var(--gray); }
+  .tile b { display: block; font-size: 26px; line-height: 1.1; }
+  .tile span { color: var(--muted); font-size: 13px; }
+  .tile.healthy { border-left-color: var(--green); } .tile.warning { border-left-color: var(--amber); }
+  .tile.problem { border-left-color: var(--red); } .tile.fixing { border-left-color: var(--blue); }
+  .tile.resolved { border-left-color: #0f766e; }
+  .demo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 20px; font-size: 13px; }
+  .demo b { margin-right: 4px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 22px; align-items: start; }
+  h2 { font-size: 14px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+  .cell { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; border-top: 4px solid var(--gray); }
+  .cell.healthy { border-top-color: var(--green); } .cell.warning { border-top-color: var(--amber); }
+  .cell.problem { border-top-color: var(--red); } .cell.fixing { border-top-color: var(--blue); }
+  .cell-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .cell-name { font-weight: 650; }
+  .small { color: var(--muted); font-size: 12px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #eef2f7; color: var(--muted); white-space: nowrap; }
+  .pill.healthy, .pill.resolved { background: #dcfce7; color: #166534; }
+  .pill.warning, .pill.needs-approval { background: #fef3c7; color: #92400e; }
+  .pill.problem, .pill.escalated { background: #fee2e2; color: #991b1b; }
+  .pill.fixing, .pill.verifying { background: #dbeafe; color: #1e40af; }
+  .metrics { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 10px 0 6px; font-size: 13px; }
+  .metrics span { color: var(--muted); }
+  .metrics b { font-weight: 600; text-align: right; }
+  svg.spark { width: 100%; height: 34px; display: block; }
+  .insights { display: flex; flex-direction: column; gap: 12px; }
+  .insight { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .insight.dismissed { opacity: .6; }
+  .insight-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .insight p { margin: 8px 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
+  .insight ul { margin: 0 0 10px 18px; padding: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .fix { font-size: 13px; background: #f1f5ff; border-radius: 8px; padding: 8px 10px; }
+  .fix span { font-weight: 600; color: var(--accent); margin-right: 4px; }
+  .fix em { color: var(--muted); font-style: normal; }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .buttons { display: flex; gap: 8px; margin-top: 10px; }
+  .empty { color: var(--muted); font-size: 14px; background: var(--card); border: 1px dashed #cbd5e1; border-radius: 12px; padding: 22px; text-align: center; line-height: 1.5; }
+  button { font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: #b9c3d6; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 18px 16px 28px; }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Cell Health Monitor</h1>
+    <p>A simulated mobile network in Linköping: detect a problem, explain the cause, fix it with approval, verify the result</p>
+  </div>
+  <div class="live"><i></i><span id="updated">Connecting…</span></div>
+</header>
+
+<main>
+  <section class="tiles" id="tiles"></section>
+
+  <section class="demo">
+    <b>Try it:</b> break
+    <select id="demo-cell" aria-label="Cell"></select>
+    with
+    <select id="demo-fault" aria-label="Fault">
+      <option value="overload">an overload</option>
+      <option value="radio">a radio problem</option>
+      <option value="transport">transport congestion</option>
+    </select>
+    <button id="demo-go">Inject fault</button>
+  </section>
+
+  <div class="layout">
+    <section>
+      <h2>Cells</h2>
+      <div class="cells" id="cells"></div>
+    </section>
+    <section>
+      <h2>Insights</h2>
+      <div class="insights" id="insights"></div>
+    </section>
+  </div>
+</main>
+
+<footer>Each cell is compared with its own normal. A problem needs three bad samples in a row. Fixes run only after a person approves them, and every fix is verified against the KPIs.</footer>
+<div id="toast" role="status"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const labels = {
+    healthy: 'Healthy', warning: 'Warning', problem: 'Problem', fixing: 'Fixing', learning: 'Learning',
+    'needs-approval': 'Needs approval', verifying: 'Verifying fix', resolved: 'Resolved',
+    escalated: 'Escalated', dismissed: 'Dismissed'
+  };
+  const colors = { healthy: '#16a34a', warning: '#d97706', problem: '#dc2626', fixing: '#2563eb' };
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove('show'), 4000);
+  }
+
+  function spark(values, status) {
+    if (!values || values.length < 2) return '<svg class="spark"></svg>';
+    // Scale from zero, so normal noise looks small and a real drop stands out.
+    const w = 200, h = 34, top = Math.max(...values) * 1.1 || 1;
+    const pts = values.map((v, i) => `${(i / (values.length - 1) * w).toFixed(1)},${(h - 2 - v / top * (h - 4)).toFixed(1)}`).join(' ');
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+      <polyline fill="none" stroke="${colors[status] || '#94a3b8'}" stroke-width="2" vector-effect="non-scaling-stroke" points="${pts}"/></svg>`;
+  }
+
+  async function getJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url);
+    return r.json();
+  }
+
+  function renderTiles(s) {
+    const tiles = [
+      ['healthy', s.healthy, 'Healthy cells'],
+      ['warning', s.warning, 'Warnings'],
+      ['problem', s.problem, 'Problems'],
+      ['fixing', s.fixing, 'Fixes being verified'],
+      ['resolved', s.resolved, 'Problems resolved'],
+    ];
+    $('tiles').innerHTML = tiles.map(([cls, v, t]) => `<div class="tile ${cls}"><b>${v}</b><span>${t}</span></div>`).join('');
+  }
+
+  function renderCells(cells) {
+    $('cells').innerHTML = cells.map(c => {
+      const k = c.latest;
+      const metrics = k
+        ? `<div class="metrics">
+            <span>Users</span><b>${k.users}</b>
+            <span>Speed</span><b>${k.throughputMbps.toFixed(1)} Mbps</b>
+            <span>Dropped calls</span><b>${k.dropRatePct.toFixed(2)}%</b>
+            <span>Latency</span><b>${k.latencyMs.toFixed(0)} ms</b>
+          </div>`
+        : '<div class="metrics"><span>Waiting for data…</span></div>';
+      return `<div class="cell ${c.status}">
+        <div class="cell-head">
+          <div><div class="cell-name">${esc(c.name)}</div><div class="small">${esc(c.id)}</div></div>
+          <span class="pill ${c.status}">${labels[c.status] || esc(c.status)}</span>
+        </div>
+        ${metrics}
+        ${spark(c.trend, c.status)}
+        <div class="small">Speed over the last ${c.trend.length} samples</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderInsights(list) {
+    if (!list.length) {
+      $('insights').innerHTML = '<div class="empty">No problems found yet.<br>Inject a fault above to see the whole loop: detect, explain, approve, verify.</div>';
+      return;
+    }
+    $('insights').innerHTML = list.slice(0, 12).map(i => {
+      let buttons = '';
+      if (i.status === 'needs-approval') {
+        buttons = `<div class="buttons">
+          ${i.action ? `<button class="primary" data-id="${i.id}" data-do="approve">Approve fix</button>` : ''}
+          <button data-id="${i.id}" data-do="dismiss">Dismiss</button></div>`;
+      }
+      return `<div class="insight ${i.status}">
+        <div class="insight-head"><div><b>${esc(i.cause)}</b> · ${esc(i.cellName)}</div><span class="pill ${i.status}">${labels[i.status] || esc(i.status)}</span></div>
+        <p>${esc(i.summary)}</p>
+        <ul>${(i.evidence || []).map(e => `<li>${esc(e)}</li>`).join('')}</ul>
+        <div class="fix"><span>Suggested fix:</span>${esc(i.actionText)} <em>(${esc(i.confidence)} confidence)</em></div>
+        ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
+        ${buttons}
+      </div>`;
+    }).join('');
+  }
+
+  let demoReady = false;
+  function fillDemo(cells) {
+    if (demoReady || !cells.length) return;
+    const sorted = [...cells].sort((a, b) => a.id.localeCompare(b.id));
+    $('demo-cell').innerHTML = sorted.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.id)})</option>`).join('');
+    demoReady = true;
+  }
+
+  async function refresh() {
+    try {
+      const [summary, cells, insights] = await Promise.all([
+        getJSON('/api/summary'), getJSON('/api/cells'), getJSON('/api/insights'),
+      ]);
+      renderTiles(summary);
+      renderCells(cells);
+      renderInsights(insights);
+      fillDemo(cells);
+      $('updated').textContent = 'Live · updated ' + new Date().toLocaleTimeString();
+    } catch (e) {
+      $('updated').textContent = 'Reconnecting…';
+    }
+  }
+
+  $('insights').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-id]');
+    if (!b) return;
+    const r = await fetch(`/api/insights/${b.dataset.id}/${b.dataset.do}`, { method: 'POST' });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) toast(body.error || 'Something went wrong');
+    else toast(b.dataset.do === 'approve' ? 'Fix applied. Now checking the KPIs to confirm it worked.' : 'Insight dismissed.');
+    refresh();
+  });
+
+  $('demo-go').addEventListener('click', async () => {
+    const cell = $('demo-cell').value, fault = $('demo-fault').value;
+    const r = await fetch(`/api/cells/${encodeURIComponent(cell)}/fault?type=${fault}`, { method: 'POST' });
+    toast(r.ok ? 'Fault injected. An insight appears after three bad samples in a row.' : 'Could not inject the fault.');
+    refresh();
+  });
+
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>
